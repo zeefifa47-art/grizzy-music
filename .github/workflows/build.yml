@@ -3,13 +3,14 @@ name: Build APK
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      SHAZAM_DEVELOPER_TOKEN: ${{ secrets.SHAZAM_DEVELOPER_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,38 +23,27 @@ jobs:
         with:
           gradle-version: 8.11.1
 
-      - name: Cari folder proyek
-        id: proj
+      - name: Build debug APK
         run: |
           FILE=$(find . -name settings.gradle.kts | head -n1)
           if [ -z "$FILE" ]; then echo "settings.gradle.kts tidak ketemu"; exit 1; fi
-          DIR=$(dirname "$FILE")
-          echo "Folder proyek: $DIR"
-          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          cd "$(dirname "$FILE")"
+          pwd
 
-      - name: Siapkan file yang kurang
-        working-directory: ${{ steps.proj.outputs.dir }}
-        run: |
-          if [ ! -f gradle.properties ]; then
-            cat > gradle.properties <<'EOF'
-          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
-          android.useAndroidX=true
-          android.nonTransitiveRClass=true
-          kotlin.code.style=official
-          EOF
-          fi
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8' 'android.useAndroidX=true' 'android.nonTransitiveRClass=true' > gradle.properties
+
+          sed -i '/[Ss]hazam[Kk]it/d' app/build.gradle.kts gradle/libs.versions.toml
 
           if [ -z "$(ls app/src/main/res/mipmap-*/ic_launcher* 2>/dev/null)" ]; then
             mkdir -p app/src/main/res/mipmap-hdpi
-            cat > app/src/main/res/mipmap-hdpi/ic_launcher.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-              <solid android:color="#7C4DFF" />
-          </shape>
-          EOF
+            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">' '<solid android:color="#7C4DFF" />' '</shape>' > app/src/main/res/mipmap-hdpi/ic_launcher.xml
           fi
 
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
-      - name: Build debug APK
-        working-directory: ${{ s
+          gradle assembleDebug --stacktrace -PLASTFM_API_KEY="$LASTFM_API_KEY" -PSHAZAM_DEVELOPER_TOKEN="$SHAZAM_DEVELOPER_TOKEN"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grizzy-debug
+          path: "**/app/build/outputs/apk/debug/*.apk"
