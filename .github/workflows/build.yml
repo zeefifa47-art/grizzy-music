@@ -8,13 +8,14 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       SHAZAM_DEVELOPER_TOKEN: ${{ secrets.SHAZAM_DEVELOPER_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Ekstrak ZIP proyek
+      - name: Ekstrak ZIP kalau ada
         run: |
           for z in $(find . -maxdepth 2 -name "*.zip"); do unzip -o -q "$z"; done
 
@@ -32,21 +33,7 @@ jobs:
           FILE=$(find . -name settings.gradle.kts | head -n1)
           if [ -z "$FILE" ]; then echo "settings.gradle.kts tidak ketemu"; exit 1; fi
           cd "$(dirname "$FILE")"
-          pwd
-
-          printf '%s\n' 'org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8' 'android.useAndroidX=true' 'android.nonTransitiveRClass=true' > gradle.properties
-
-          sed -i '/[Ss]hazam[Kk]it/d' app/build.gradle.kts gradle/libs.versions.toml
-
-          sed -i 's/android:Theme.Material.NoTitleBar/android:Theme.Material.NoActionBar/' app/src/main/res/values/themes.xml
-
-          if [ -z "$(ls app/src/main/res/mipmap-*/ic_launcher* 2>/dev/null)" ]; then
-            mkdir -p app/src/main/res/mipmap-hdpi
-            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">' '<solid android:color="#7C4DFF" />' '</shape>' > app/src/main/res/mipmap-hdpi/ic_launcher.xml
-          fi
-
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-
           gradle assembleDebug --stacktrace -PLASTFM_API_KEY="$LASTFM_API_KEY" -PSHAZAM_DEVELOPER_TOKEN="$SHAZAM_DEVELOPER_TOKEN"
 
       - uses: actions/upload-artifact@v4
