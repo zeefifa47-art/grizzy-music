@@ -18,15 +18,22 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      # Proyek ini tidak punya gradlew / gradle-wrapper.jar,
-      # jadi Gradle dipasang langsung (versi sama dengan wrapper.properties)
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
 
-      - name: Siapkan file yang kurang
+      - name: Cari folder proyek
+        id: proj
         run: |
-          # AndroidX wajib diaktifkan
+          FILE=$(find . -name settings.gradle.kts | head -n1)
+          if [ -z "$FILE" ]; then echo "settings.gradle.kts tidak ketemu"; exit 1; fi
+          DIR=$(dirname "$FILE")
+          echo "Folder proyek: $DIR"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Siapkan file yang kurang
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
           if [ ! -f gradle.properties ]; then
             cat > gradle.properties <<'EOF'
           org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
@@ -36,7 +43,6 @@ jobs:
           EOF
           fi
 
-          # Ikon launcher sementara (manifest memanggil @mipmap/ic_launcher)
           if [ -z "$(ls app/src/main/res/mipmap-*/ic_launcher* 2>/dev/null)" ]; then
             mkdir -p app/src/main/res/mipmap-hdpi
             cat > app/src/main/res/mipmap-hdpi/ic_launcher.xml <<'EOF'
@@ -50,14 +56,4 @@ jobs:
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
       - name: Build debug APK
-        run: >
-          gradle assembleDebug --stacktrace
-          -PLASTFM_API_KEY="${{ secrets.LASTFM_API_KEY }}"
-          -PSHAZAM_DEVELOPER_TOKEN="${{ secrets.SHAZAM_DEVELOPER_TOKEN }}"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: grizzy-debug
-          path: app/build/outputs/apk/debug/*.apk
-          
+        working-directory: ${{ s
