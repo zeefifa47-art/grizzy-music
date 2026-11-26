@@ -1,0 +1,63 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      # Proyek ini tidak punya gradlew / gradle-wrapper.jar,
+      # jadi Gradle dipasang langsung (versi sama dengan wrapper.properties)
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+
+      - name: Siapkan file yang kurang
+        run: |
+          # AndroidX wajib diaktifkan
+          if [ ! -f gradle.properties ]; then
+            cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          EOF
+          fi
+
+          # Ikon launcher sementara (manifest memanggil @mipmap/ic_launcher)
+          if [ -z "$(ls app/src/main/res/mipmap-*/ic_launcher* 2>/dev/null)" ]; then
+            mkdir -p app/src/main/res/mipmap-hdpi
+            cat > app/src/main/res/mipmap-hdpi/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+              <solid android:color="#7C4DFF" />
+          </shape>
+          EOF
+          fi
+
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+
+      - name: Build debug APK
+        run: >
+          gradle assembleDebug --stacktrace
+          -PLASTFM_API_KEY="${{ secrets.LASTFM_API_KEY }}"
+          -PSHAZAM_DEVELOPER_TOKEN="${{ secrets.SHAZAM_DEVELOPER_TOKEN }}"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: grizzy-debug
+          path: app/build/outputs/apk/debug/*.apk
+          
