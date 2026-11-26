@@ -17,7 +17,6 @@ jobs:
       - name: Ekstrak ZIP proyek
         run: |
           for z in $(find . -maxdepth 2 -name "*.zip"); do unzip -o -q "$z"; done
-          ls -R | head -50
 
       - uses: actions/setup-java@v4
         with:
@@ -38,6 +37,8 @@ jobs:
           printf '%s\n' 'org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8' 'android.useAndroidX=true' 'android.nonTransitiveRClass=true' > gradle.properties
 
           sed -i '/[Ss]hazam[Kk]it/d' app/build.gradle.kts gradle/libs.versions.toml
+
+          sed -i 's/android:Theme.Material.NoTitleBar/android:Theme.Material.NoActionBar/' app/src/main/res/values/themes.xml
 
           if [ -z "$(ls app/src/main/res/mipmap-*/ic_launcher* 2>/dev/null)" ]; then
             mkdir -p app/src/main/res/mipmap-hdpi
